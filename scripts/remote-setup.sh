@@ -32,7 +32,7 @@ fi
 
 # ---- Check prerequisites
 
-if ! docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -q "active"; then
+if ! docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -qx "active"; then
   echo "Error: local Docker is not part of a swarm. Run 'make swarm-init' first." >&2
   exit 1
 fi

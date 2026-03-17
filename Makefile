@@ -24,8 +24,10 @@ else
   PUSH_IMAGE := $(IMAGE)
 endif
 
-.PHONY: help setup build push deploy swarm-init swarm-join-token \
-        print-valset logs status down reset .check-compose .check-swarm
+.PHONY: help setup build push deploy down status \
+        swarm-init swarm-join-token swarm-undrain \
+        print-endpoints print-valset logs logs-val reset \
+        .check-compose .check-swarm
 
 help: ## Show this help
 	@awk 'BEGIN{FS=":.*##"} /^[a-zA-Z_-]+:.*##/{printf "  %-20s %s\n",$$1,$$2}' $(MAKEFILE_LIST)
@@ -86,7 +88,7 @@ endif
 # ---- Swarm
 
 swarm-init: ## Init a single-node Docker Swarm on this machine
-	@if docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -q active; then \
+	@if docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -qx active; then \
 	  echo "Already in a swarm — skipping init."; \
 	else \
 	  docker swarm init; \
@@ -107,7 +109,7 @@ swarm-undrain: ## Re-enable workloads on the local manager (undo remote-setup.sh
 	fi
 
 .check-swarm:
-	@if ! docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -q active; then \
+	@if ! docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -qx active; then \
 	  echo "Error: not in a swarm. Run 'make swarm-init' first." >&2; \
 	  exit 1; \
 	fi

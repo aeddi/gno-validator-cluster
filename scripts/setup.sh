@@ -99,10 +99,12 @@ printf "=== Step 1/%s: Initialising node configs ===\n" "3"
 declare -a MONIKERS
 declare -a ADDRESSES
 declare -a PUBKEYS
+declare -a NODE_IDS
 
 BASE_RPC_PORT=26657
 BASE_P2P_PORT=26656
 PORT_STEP=10
+OVERRIDES_FILE="$REPO_ROOT/config.overrides"
 
 for i in $(seq 1 "$N"); do
   moniker="val-${i}"
@@ -121,7 +123,7 @@ for i in $(seq 1 "$N"); do
   mkdir -p "$data_dir"
 
   # Init secrets (idempotent: skip if validator_key already exists)
-  if [ ! -f "$data_dir/secrets/validator_key.json" ]; then
+  if [ ! -f "$data_dir/secrets/priv_validator_key.json" ]; then
     docker run --rm \
       -v "$data_dir:/gnoland-data" \
       --entrypoint gnoland \
@@ -142,7 +144,33 @@ for i in $(seq 1 "$N"); do
     printf "    config already exists, skipping\n"
   fi
 
-  # Patch config: moniker and ports
+  # Apply config.overrides if present
+  if [ -f "$OVERRIDES_FILE" ]; then
+    printf "    applying config.overrides...\n"
+    while IFS= read -r line || [ -n "$line" ]; do
+      [[ "$line" =~ ^[[:space:]]*# ]] && continue
+      [[ -z "${line// /}" ]] && continue
+      key="${line%%=*}"
+      value="${line#*=}"
+      docker run --rm \
+        -v "$data_dir:/gnoland-data" \
+        --entrypoint gnoland \
+        "$IMAGE" \
+        config set "$key" "$value" -config-path /gnoland-data/config/config.toml
+    done <"$OVERRIDES_FILE"
+  fi
+
+  # Validate config after overrides
+  if ! docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config get -config-path /gnoland-data/config/config.toml >/dev/null; then
+    printf "Error: invalid config for %s after applying overrides\n" "$moniker" >&2
+    exit 1
+  fi
+
+  # Patch mandatory config: moniker, ports, telemetry, consensus
   docker run --rm \
     -v "$data_dir:/gnoland-data" \
     --entrypoint gnoland \
@@ -158,6 +186,36 @@ for i in $(seq 1 "$N"); do
     --entrypoint gnoland \
     "$IMAGE" \
     config set p2p.laddr "tcp://0.0.0.0:${p2p_port}" -config-path /gnoland-data/config/config.toml
+  docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config set p2p.external_address "gnoland-${moniker}:${p2p_port}" -config-path /gnoland-data/config/config.toml
+  docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config set telemetry.metrics_enabled true -config-path /gnoland-data/config/config.toml
+  docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config set telemetry.traces_enabled true -config-path /gnoland-data/config/config.toml
+  docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config set telemetry.exporter_endpoint http://otelcol:4318 -config-path /gnoland-data/config/config.toml
+  docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config set telemetry.service_instance_id "$moniker" -config-path /gnoland-data/config/config.toml
+  docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config set consensus.priv_validator.remote_signer.server_address "" -config-path /gnoland-data/config/config.toml
 
   # Read identity
   ADDRESSES[$i]=$(docker run --rm \
@@ -170,8 +228,14 @@ for i in $(seq 1 "$N"); do
     --entrypoint gnoland \
     "$IMAGE" \
     secrets get validator_key.pub_key --raw -data-dir /gnoland-data/secrets)
+  NODE_IDS[$i]=$(docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    secrets get node_id.id --raw -data-dir /gnoland-data/secrets)
 
   printf "    address: %s\n" "${ADDRESSES[$i]}"
+  printf "    node_id: %s\n" "${NODE_IDS[$i]}"
 done
 
 # ---- Step 2: Patch P2P peers
@@ -191,27 +255,45 @@ for i in $(seq 1 "$N"); do
       peers=""
     else
       # everyone else connects only to val-1
-      val1_p2p_port=$((BASE_P2P_PORT))
-      peers="gnoland-val-1:${val1_p2p_port}"
+      peers="${NODE_IDS[1]}@gnoland-val-1:${BASE_P2P_PORT}"
     fi
     ;;
   mesh)
     for j in $(seq 1 "$N"); do
       [ "$j" -eq "$i" ] && continue
-      peer_p2p_port=$((BASE_P2P_PORT + (j - 1) * PORT_STEP))
-      peer="gnoland-val-${j}:${peer_p2p_port}"
+      if [ "$REMOTE" = true ]; then
+        peer_p2p_port=$BASE_P2P_PORT
+      else
+        peer_p2p_port=$((BASE_P2P_PORT + (j - 1) * PORT_STEP))
+      fi
+      peer="${NODE_IDS[$j]}@gnoland-val-${j}:${peer_p2p_port}"
       peers="${peers:+${peers},}${peer}"
     done
     ;;
   esac
 
-  printf "  [%s] persistent_peers: %s\n" "$moniker" "${peers:-(none)}"
+  printf "  [%s] persistent_peers/seeds: %s\n" "$moniker" "${peers:-(none)}"
 
   docker run --rm \
     -v "$data_dir:/gnoland-data" \
     --entrypoint gnoland \
     "$IMAGE" \
     config set p2p.persistent_peers "$peers" -config-path /gnoland-data/config/config.toml
+  docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config set p2p.seeds "$peers" -config-path /gnoland-data/config/config.toml
+
+  # Validate final config
+  if ! docker run --rm \
+    -v "$data_dir:/gnoland-data" \
+    --entrypoint gnoland \
+    "$IMAGE" \
+    config get -config-path /gnoland-data/config/config.toml >/dev/null; then
+    printf "Error: invalid config for %s after mandatory keys\n" "$moniker" >&2
+    exit 1
+  fi
 done
 
 # ---- Step 3: Generate docker-compose.yml

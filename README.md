@@ -27,6 +27,18 @@ Set the chosen mode in `.env` (see `.env.example`).
 | **2. Derived** | `GNO_REPO=gnolang/gno` + `GNO_BRANCH=chain/gnoland1` | Pre-built images from a GitHub repo |
 | **3. Local build** | Set nothing; you will need to run `make build` | Custom source changes |
 
+## Overriding node config
+
+Place a `config.overrides` file at the repo root to apply custom `gnoland` config keys to every node during `make setup`:
+
+```
+# config.overrides
+consensus.timeout_commit=5s
+p2p.max_num_inbound_peers=50
+```
+
+Each line is `key=value`. Blank lines and `#` comments are ignored. Overrides are applied after `gnoland config init` and before the mandatory cluster keys (moniker, ports, peers, telemetry), so mandatory keys always win over conflicting overrides.
+
 ## Choosing a topology
 
 Set with `TOPOLOGY=star` (default) or `TOPOLOGY=mesh` in `make setup`.
@@ -74,7 +86,7 @@ make swarm-init
 ### 3. Generate node configs
 
 ```sh
-make setup N=3
+make setup N=3 # [TOPOLOGY=mesh]
 ```
 
 This step:
@@ -115,7 +127,9 @@ All validators and Grafana run on remote servers. Your local machine acts as the
 - Firewall ports open:
   - TCP `2377`, TCP + UDP `7946`, UDP `4789` — Swarm management and overlay network
   - TCP `26657` — validator RPC
-  - TCP `26656` — validator P2P
+  - TCP `3000` — Grafana (first server only)
+
+> P2P connections between validators use the Docker overlay network and do not require opening port `26656` on the host firewall.
 
 **On your local machine:**
 - SSH key access to each remote server
@@ -138,7 +152,7 @@ make swarm-init
 ### 3. Generate node configs
 
 ```sh
-make setup N=3 REMOTE=true
+make setup N=3 REMOTE=true # [TOPOLOGY=mesh]
 ```
 
 This step:
@@ -217,7 +231,7 @@ The routing mesh also makes Grafana reachable at the same port on any other swar
 | `make swarm-undrain` | Re-enable local workloads (undo remote drain) |
 | `make reset VAL=val-2` | Wipe db/wal and reset validator state for one node |
 
-## Architecture
+## Telemetry Architecture
 
 ```
 val-1 (gnoland) ──┐
