@@ -92,10 +92,9 @@ All validators and the monitoring stack run on remote servers. Your local machin
 
 - **OS**: Linux on all remote servers (Docker Engine is Linux-only)
 - **SSH**: key-based access from your local machine to each remote server
-- **Firewall**: the following ports must be open **between all nodes** (remote servers only — your local machine does not need them exposed):
-  - TCP 2377 — Swarm manager communication
-  - TCP + UDP 7946 — node discovery
-  - UDP 4789 — overlay network (VXLAN)
+- **Firewall**: the following ports must be open on remote servers:
+  - TCP 2377, TCP + UDP 7946, UDP 4789 — Swarm management and overlay network (**between all nodes**)
+  - TCP 26657, 26667, … (`26657 + (N-1) × 10`) — validator RPC, one port per node (**on at least one server**, for external access via the routing mesh)
 - `rsync` installed locally
 
 ### 1. Configure environment
@@ -168,6 +167,7 @@ make deploy
 | `make status` | Show service status across all swarm nodes |
 | `make logs` | Follow logs for all validator services |
 | `make logs-val VAL=val-2` | Follow logs for a specific validator |
+| `make print-endpoints` | Print RPC and P2P endpoints for all validators |
 | `make print-valset` | Re-print `INITIAL_VALSET` from existing nodes |
 | `make build` | Build gnoland image locally (mode 3) |
 | `make push REGISTRY=...` | Push locally built image to a registry (mode 3) |

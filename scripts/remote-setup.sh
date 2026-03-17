@@ -60,6 +60,10 @@ printf "  Token:   %s\n\n" "$JOIN_TOKEN"
 
 # ---- Process each host
 
+# Reset hosts file so re-runs don't leave stale entries
+HOSTS_FILE="$REPO_ROOT/nodes/hosts.env"
+: >"$HOSTS_FILE"
+
 IS_FIRST=true
 
 while [ $# -ge 2 ]; do
@@ -76,6 +80,10 @@ while [ $# -ge 2 ]; do
   fi
 
   # ---- 1. Install Docker if missing
+  # Record the host (strip user@ prefix) for print-endpoints
+  SSH_HOST="${TARGET#*@}"
+  echo "${LABEL}=${SSH_HOST}" >>"$HOSTS_FILE"
+
   printf "  [1/4] Checking Docker installation...\n"
   if ! ssh "$TARGET" "docker info > /dev/null 2>&1"; then
     printf "        Installing Docker...\n"
