@@ -93,8 +93,9 @@ All validators and the monitoring stack run on remote servers. Your local machin
 - **OS**: Linux on all remote servers (Docker Engine is Linux-only)
 - **SSH**: key-based access from your local machine to each remote server
 - **Firewall**: the following ports must be open on remote servers:
-  - TCP 2377, TCP + UDP 7946, UDP 4789 — Swarm management and overlay network (**between all nodes**)
-  - TCP 26657, 26667, … (`26657 + (N-1) × 10`) — validator RPC, one port per node (**on at least one server**, for external access via the routing mesh)
+  - TCP 2377, TCP + UDP 7946, UDP 4789 — Swarm management and overlay network
+  - TCP 26657 — validator RPC
+  - TCP 26656 — validator P2P
 - `rsync` installed locally
 
 ### 1. Configure environment

@@ -107,8 +107,13 @@ PORT_STEP=10
 for i in $(seq 1 "$N"); do
   moniker="val-${i}"
   data_dir="$REPO_ROOT/nodes/${moniker}/gnoland-data"
-  rpc_port=$((BASE_RPC_PORT + (i - 1) * PORT_STEP))
-  p2p_port=$((BASE_P2P_PORT + (i - 1) * PORT_STEP))
+  if [ "$REMOTE" = true ]; then
+    rpc_port=$BASE_RPC_PORT
+    p2p_port=$BASE_P2P_PORT
+  else
+    rpc_port=$((BASE_RPC_PORT + (i - 1) * PORT_STEP))
+    p2p_port=$((BASE_P2P_PORT + (i - 1) * PORT_STEP))
+  fi
 
   MONIKERS[$i]="$moniker"
 
@@ -229,8 +234,13 @@ EOF
 
 for i in $(seq 1 "$N"); do
   moniker="val-${i}"
-  rpc_port=$((BASE_RPC_PORT + (i - 1) * PORT_STEP))
-  p2p_port=$((BASE_P2P_PORT + (i - 1) * PORT_STEP))
+  if [ "$REMOTE" = true ]; then
+    rpc_port=$BASE_RPC_PORT
+    p2p_port=$BASE_P2P_PORT
+  else
+    rpc_port=$((BASE_RPC_PORT + (i - 1) * PORT_STEP))
+    p2p_port=$((BASE_P2P_PORT + (i - 1) * PORT_STEP))
+  fi
 
   if [ "$REMOTE" = true ]; then
     deploy_section="    deploy:

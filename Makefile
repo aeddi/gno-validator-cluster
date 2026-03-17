@@ -39,12 +39,15 @@ print-endpoints: ## Print RPC and P2P endpoints for all validators
 	@for dir in nodes/val-*/; do \
 	  moniker=$$(basename "$$dir"); \
 	  idx=$$(echo "$$moniker" | tr -dc '0-9'); \
-	  rpc_port=$$((26657 + ($$idx - 1) * 10)); \
-	  p2p_port=$$((26656 + ($$idx - 1) * 10)); \
 	  host=localhost; \
 	  if [ -f nodes/hosts.env ]; then \
 	    entry=$$(grep "^$$moniker=" nodes/hosts.env 2>/dev/null); \
 	    [ -n "$$entry" ] && host=$${entry#*=}; \
+	    rpc_port=26657; \
+	    p2p_port=26656; \
+	  else \
+	    rpc_port=$$((26657 + ($$idx - 1) * 10)); \
+	    p2p_port=$$((26656 + ($$idx - 1) * 10)); \
 	  fi; \
 	  printf "  %-8s  RPC %-30s  P2P %s\n" "$$moniker" "$$host:$$rpc_port" "$$host:$$p2p_port"; \
 	done
