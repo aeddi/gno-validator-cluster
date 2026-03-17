@@ -74,18 +74,12 @@ swarm-init: ## Init a single-node Docker Swarm on this machine
 	else \
 	  docker swarm init; \
 	fi
-	@echo ""
-	@echo "Label this node for val-1:"
-	@echo "  make swarm-label-local VAL=val-1"
-
-swarm-label-local: ## Label local node for a validator (VAL=val-N)
-ifndef VAL
-	$(error VAL is not set. Example: make swarm-label-local VAL=val-1)
-endif
-	docker node update --label-add validator=$(VAL) $$(docker node ls -q)
 
 swarm-join-token: ## Print the worker join command for remote servers
 	@docker swarm join-token worker
+
+swarm-undrain: ## Re-enable workloads on the local manager (undo remote-setup.sh drain)
+	docker node update --availability active $$(docker node ls --filter role=manager --format "{{.ID}}" | head -1)
 
 # ---- Deploy
 

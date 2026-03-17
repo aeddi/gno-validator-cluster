@@ -276,19 +276,27 @@ ${deploy_section}
 EOF
 done
 
-cat >>"$COMPOSE_FILE" <<'EOF'
+if [ "$REMOTE" = true ]; then
+  monitoring_deploy="    deploy:
+      placement:
+        constraints:
+          - node.labels.monitoring == true
+      restart_policy:
+        condition: on-failure"
+else
+  monitoring_deploy="    deploy:
+      restart_policy:
+        condition: on-failure"
+fi
+
+cat >>"$COMPOSE_FILE" <<EOF
   otelcol:
     image: otel/opentelemetry-collector-contrib:latest
     volumes:
       - ./telemetry/otelcol-config.yml:/etc/otelcol-contrib/config.yaml:ro
     networks:
       - gno-cluster
-    deploy:
-      placement:
-        constraints:
-          - node.role == manager
-      restart_policy:
-        condition: on-failure
+${monitoring_deploy}
     logging:
       driver: json-file
       options:
@@ -301,12 +309,7 @@ cat >>"$COMPOSE_FILE" <<'EOF'
       - ./telemetry/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     networks:
       - gno-cluster
-    deploy:
-      placement:
-        constraints:
-          - node.role == manager
-      restart_policy:
-        condition: on-failure
+${monitoring_deploy}
     logging:
       driver: json-file
       options:
@@ -320,12 +323,7 @@ cat >>"$COMPOSE_FILE" <<'EOF'
       - ./telemetry/tempo.yml:/etc/tempo.yaml:ro
     networks:
       - gno-cluster
-    deploy:
-      placement:
-        constraints:
-          - node.role == manager
-      restart_policy:
-        condition: on-failure
+${monitoring_deploy}
     logging:
       driver: json-file
       options:
@@ -341,15 +339,10 @@ cat >>"$COMPOSE_FILE" <<'EOF'
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     ports:
-      - "${GRAFANA_PORT:-3000}:3000"
+      - "\${GRAFANA_PORT:-3000}:3000"
     networks:
       - gno-cluster
-    deploy:
-      placement:
-        constraints:
-          - node.role == manager
-      restart_policy:
-        condition: on-failure
+${monitoring_deploy}
     logging:
       driver: json-file
       options:

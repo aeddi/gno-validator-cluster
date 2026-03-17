@@ -86,13 +86,13 @@ make deploy
 
 ## Remote cluster
 
-Validators spread across multiple servers, with the manager (your local machine) hosting val-1 and the monitoring stack.
+All validators and the monitoring stack run on remote servers. Your local machine acts as the swarm manager (control plane only — no workloads run locally).
 
 ### Requirements
 
 - **OS**: Linux on all remote servers (Docker Engine is Linux-only)
-- **SSH**: key-based access from your machine to each remote server
-- **Firewall**: the following ports must be open **between all nodes** (local and remote):
+- **SSH**: key-based access from your local machine to each remote server
+- **Firewall**: the following ports must be open **between all nodes** (remote servers only — your local machine does not need them exposed):
   - TCP 2377 — Swarm manager communication
   - TCP + UDP 7946 — node discovery
   - UDP 4789 — overlay network (VXLAN)
@@ -117,8 +117,6 @@ make swarm-init
 make setup N=3 REMOTE=true
 ```
 
-`REMOTE=true` generates per-validator placement constraints that pin each validator to its labeled swarm node.
-
 ### 4. Provide genesis.json
 
 ```sh
@@ -127,19 +125,21 @@ cp /path/to/genesis.json .
 
 ### 5. Onboard remote servers
 
-val-1 runs on the manager (local machine) — no remote setup needed for it. For each additional validator:
-
 ```sh
-./scripts/remote-setup.sh user@host1 val-2 user@host2 val-3
+./scripts/remote-setup.sh user@host1 val-1 user@host2 val-2 user@host3 val-3
 ```
 
 Per host this will:
 1. Install Docker if missing
-2. Copy `nodes/<label>/gnoland-data/` to the remote (same path, same directory structure expected by the compose bind-mounts)
+2. Copy `nodes/<label>/gnoland-data/` and `genesis.json` to the remote (same absolute path, required by the bind mounts)
 3. Join the host to the swarm as a worker
-4. Label the swarm node so the placement constraint resolves
+4. Label the swarm node so placement constraints resolve
 
-> Remote nodes do not need a copy of `.env` — environment variables in `docker-compose.yml` are resolved on the manager at deploy time.
+The **first host** additionally receives `telemetry/` and `grafana/` configs and is labelled `monitoring=true` — it will run the monitoring stack alongside its validator.
+
+At the end, the script drains the local manager so Docker does not schedule any workloads on your machine. To undo this (e.g. to switch back to local mode): `make swarm-undrain`.
+
+> Remote nodes do not need a copy of `.env` — variables in `docker-compose.yml` are resolved on the manager at deploy time.
 
 ### 6. Push the image (mode 3 only)
 
@@ -173,6 +173,7 @@ make deploy
 | `make push REGISTRY=...` | Push locally built image to a registry (mode 3) |
 | `make swarm-init` | Init single-node swarm on this machine |
 | `make swarm-join-token` | Print worker join command for remote servers |
+| `make swarm-undrain` | Re-enable local workloads (undo remote drain) |
 | `make reset VAL=val-2` | Wipe db/wal and reset validator state for one node |
 
 ## Architecture
