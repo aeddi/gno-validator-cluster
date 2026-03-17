@@ -1,0 +1,13 @@
+# Custom gnoland config overrides for this cluster.
+# Applied during 'make setup' before mandatory cluster keys (moniker, ports, peers, telemetry).
+# Format: key = value (one per line; # for comments; blank lines ignored; spaces around = are OK)
+#
+# Copy this file to config.overrides and adjust as needed:
+#   cp config.overrides.example config.overrides
+
+# ---- Recommended validator settings
+consensus.peer_gossip_sleep_duration = "10ms"
+consensus.timeout_commit = "3s"
+mempool.size = 10000
+p2p.flush_throttle_timeout = "10ms"
+p2p.max_num_outbound_peers = 40

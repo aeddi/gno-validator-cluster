@@ -149,9 +149,15 @@ for i in $(seq 1 "$N"); do
     printf "    applying config.overrides...\n"
     while IFS= read -r line || [ -n "$line" ]; do
       [[ "$line" =~ ^[[:space:]]*# ]] && continue
-      [[ -z "${line// /}" ]] && continue
+      [[ -z "${line//[[:space:]]/}" ]] && continue
       key="${line%%=*}"
       value="${line#*=}"
+      key="${key#"${key%%[![:space:]]*}"}"
+      key="${key%"${key##*[![:space:]]}"}"
+      value="${value#"${value%%[![:space:]]*}"}"
+      value="${value%"${value##*[![:space:]]}"}"
+      value="${value#\"}"
+      value="${value%\"}"
       docker run --rm \
         -v "$data_dir:/gnoland-data" \
         --entrypoint gnoland \

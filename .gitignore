@@ -1,4 +1,5 @@
 .env
+config.overrides
 nodes/
 docker-compose.yml
 
