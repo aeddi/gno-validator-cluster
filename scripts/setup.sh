@@ -7,6 +7,8 @@
 # Options:
 #   -n, --nodes N           Number of validator nodes (default: 2)
 #   --topology star|mesh    P2P topology (default: star)
+#   --local                 Omit per-validator placement constraints (all nodes
+#                           run on the single local swarm node)
 #   --help                  Show this help
 #
 # Image source (read from .env or environment, in order of priority):
@@ -22,6 +24,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 N=2
 TOPOLOGY=star
+LOCAL=false
 
 # ---- Parse arguments
 
@@ -34,6 +37,10 @@ while [[ $# -gt 0 ]]; do
   --topology)
     TOPOLOGY="$2"
     shift 2
+    ;;
+  --local)
+    LOCAL=true
+    shift
     ;;
   --help)
     sed -n '2,/^set /p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'
@@ -82,6 +89,7 @@ fi
 printf "=== gno-validator-cluster setup ===\n"
 printf "  nodes:    %s\n" "$N"
 printf "  topology: %s\n" "$TOPOLOGY"
+printf "  local:    %s\n" "$LOCAL"
 printf "  image:    %s\n\n" "$IMAGE"
 
 # ---- Step 1: Init secrets and config for each node
@@ -224,6 +232,19 @@ for i in $(seq 1 "$N"); do
   rpc_port=$((BASE_RPC_PORT + (i - 1) * PORT_STEP))
   p2p_port=$((BASE_P2P_PORT + (i - 1) * PORT_STEP))
 
+  if [ "$LOCAL" = true ]; then
+    deploy_section="    deploy:
+      restart_policy:
+        condition: on-failure"
+  else
+    deploy_section="    deploy:
+      placement:
+        constraints:
+          - node.labels.validator == ${moniker}
+      restart_policy:
+        condition: on-failure"
+  fi
+
   cat >>"$COMPOSE_FILE" <<EOF
   gnoland-${moniker}:
     image: ${IMAGE}
@@ -245,12 +266,7 @@ for i in $(seq 1 "$N"); do
       - "${p2p_port}:${p2p_port}"
     networks:
       - gno-cluster
-    deploy:
-      placement:
-        constraints:
-          - node.labels.validator == ${moniker}
-      restart_policy:
-        condition: on-failure
+${deploy_section}
     logging:
       driver: json-file
       options:

@@ -4,6 +4,7 @@ SHELL := /bin/bash
 
 N        ?= 2
 TOPOLOGY ?= star
+LOCAL    ?=
 STACK    ?= gno-cluster
 
 # Image resolution (mirrors scripts/setup.sh logic)
@@ -31,8 +32,8 @@ help: ## Show this help
 
 # ---- Setup
 
-setup: ## Init node configs and generate docker-compose.yml (N=2, TOPOLOGY=star)
-	@./scripts/setup.sh --nodes $(N) --topology $(TOPOLOGY)
+setup: ## Init node configs and generate docker-compose.yml (N=2, TOPOLOGY=star, LOCAL=)
+	@./scripts/setup.sh --nodes $(N) --topology $(TOPOLOGY) $(if $(LOCAL),--local)
 
 print-valset: ## Re-print INITIAL_VALSET from existing nodes/ (no re-init)
 	@echo "INITIAL_VALSET=("
