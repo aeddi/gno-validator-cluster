@@ -53,10 +53,10 @@ make swarm-init
 ### 3. Generate node configs
 
 ```sh
-make setup N=3 LOCAL=true
+make setup N=3
 ```
 
-`LOCAL=true` omits per-validator placement constraints so all containers can run on the single local node. Without it, Swarm would refuse to schedule containers for which no matching node exists.
+By default, no placement constraints are generated, so all containers run on the single local swarm node.
 
 This step:
 - Creates `nodes/val-1/` … `nodes/val-N/gnoland-data/` with secrets and config
@@ -114,10 +114,10 @@ make swarm-init
 ### 3. Generate node configs
 
 ```sh
-make setup N=3
+make setup N=3 REMOTE=true
 ```
 
-No `LOCAL=true` here — placement constraints are generated so each validator is pinned to the correct swarm node.
+`REMOTE=true` generates per-validator placement constraints that pin each validator to its labeled swarm node.
 
 ### 4. Provide genesis.json
 
@@ -161,8 +161,8 @@ make deploy
 
 | Command | Description |
 |---|---|
-| `make setup N=3 LOCAL=true` | Generate configs for a local cluster |
-| `make setup N=3` | Generate configs for a remote cluster |
+| `make setup N=3` | Generate configs for a local cluster |
+| `make setup N=3 REMOTE=true` | Generate configs for a remote cluster |
 | `make deploy` | Deploy or update the stack |
 | `make down` | Remove the stack |
 | `make status` | Show service status across all swarm nodes |

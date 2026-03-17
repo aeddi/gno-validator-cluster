@@ -7,8 +7,8 @@
 # Options:
 #   -n, --nodes N           Number of validator nodes (default: 2)
 #   --topology star|mesh    P2P topology (default: star)
-#   --local                 Omit per-validator placement constraints (all nodes
-#                           run on the single local swarm node)
+#   --remote                Add per-validator placement constraints (pins each
+#                           validator to a labeled swarm node)
 #   --help                  Show this help
 #
 # Image source (read from .env or environment, in order of priority):
@@ -24,7 +24,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 N=2
 TOPOLOGY=star
-LOCAL=false
+REMOTE=false
 
 # ---- Parse arguments
 
@@ -38,8 +38,8 @@ while [[ $# -gt 0 ]]; do
     TOPOLOGY="$2"
     shift 2
     ;;
-  --local)
-    LOCAL=true
+  --remote)
+    REMOTE=true
     shift
     ;;
   --help)
@@ -89,7 +89,7 @@ fi
 printf "=== gno-validator-cluster setup ===\n"
 printf "  nodes:    %s\n" "$N"
 printf "  topology: %s\n" "$TOPOLOGY"
-printf "  local:    %s\n" "$LOCAL"
+printf "  remote:   %s\n" "$REMOTE"
 printf "  image:    %s\n\n" "$IMAGE"
 
 # ---- Step 1: Init secrets and config for each node
@@ -232,15 +232,15 @@ for i in $(seq 1 "$N"); do
   rpc_port=$((BASE_RPC_PORT + (i - 1) * PORT_STEP))
   p2p_port=$((BASE_P2P_PORT + (i - 1) * PORT_STEP))
 
-  if [ "$LOCAL" = true ]; then
-    deploy_section="    deploy:
-      restart_policy:
-        condition: on-failure"
-  else
+  if [ "$REMOTE" = true ]; then
     deploy_section="    deploy:
       placement:
         constraints:
           - node.labels.validator == ${moniker}
+      restart_policy:
+        condition: on-failure"
+  else
+    deploy_section="    deploy:
       restart_policy:
         condition: on-failure"
   fi
